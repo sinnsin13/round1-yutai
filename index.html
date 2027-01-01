@@ -18,8 +18,9 @@ button.on{background:var(--accent);border-color:var(--accent);color:#fff;font-we
 .cheapest .label{font-size:13px;opacity:.9}.cheapest .per{font-size:34px;font-weight:800;line-height:1.15}
 .cheapest .title{font-size:14px;margin-top:6px;word-break:break-word}.cheapest .sub{font-size:13px;opacity:.92;margin-top:4px}
 .tabs{display:flex;gap:8px;margin-bottom:10px}.tabs button{flex:1;padding:10px}
-.sites{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.sites button{font-size:13px;padding:6px 10px}
-.controls{display:flex;gap:8px;align-items:center;margin-bottom:10px;font-size:13px;color:var(--muted)}
+.sites{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.sites button{font-size:13px;padding:6px 10px;white-space:nowrap}
+.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;font-size:13px;color:var(--muted)}
+.controls label{white-space:nowrap}
 select{font:inherit;padding:6px;border-radius:8px;border:1px solid var(--line);background:#fff}
 .listWrap{position:relative}
 #list{height:min(62vh,720px);overflow-y:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:16px;background:var(--card);scrollbar-width:none;padding-right:14px}
@@ -30,18 +31,28 @@ select{font:inherit;padding:6px;border-radius:8px;border:1px solid var(--line);b
 #listCount{margin-left:auto;font-weight:700;color:var(--ink);white-space:nowrap}
 .row{display:flex;gap:12px;padding:13px 14px;border-bottom:1px solid var(--line);cursor:pointer;align-items:flex-start}
 .row:last-child{border-bottom:none}
-.rank{font-weight:800;color:var(--accent);min-width:30px;text-align:center;padding-top:2px}
-.main{flex:1;min-width:0}.ttl{font-size:14px;line-height:1.45;word-break:break-word}
+.rank{font-weight:800;color:var(--accent);flex:0 0 30px;white-space:nowrap;text-align:center;padding-top:2px}
+.main{flex:1 1 auto;min-width:0}.ttl{font-size:14px;line-height:1.45;overflow-wrap:anywhere}
 .meta{font-size:12px;color:var(--muted);margin-top:4px;line-height:1.5}
-.price{text-align:right;white-space:nowrap}.per{font-size:18px;font-weight:800}.total{font-size:12px;color:var(--muted);margin-top:3px}
+.price{text-align:right;flex:0 1 190px;min-width:0}.price .per{font-size:18px;font-weight:800;white-space:nowrap}.total{font-size:12px;color:var(--muted);margin-top:3px;line-height:1.4;overflow-wrap:break-word}
 .badge{display:inline-block;background:var(--accent2);color:var(--accent);border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700;margin-left:6px}
 .empty{padding:28px;text-align:center;color:var(--muted)}
 .detail{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
 .detail h2{font-size:18px;line-height:1.5;margin:14px 0}
 .kv{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
-.kv span:first-child{color:var(--muted)}.kv span:last-child{text-align:right;font-weight:600}
+.kv span:first-child{color:var(--muted);flex:0 0 auto;white-space:nowrap}.kv span:last-child{text-align:right;font-weight:600;min-width:0;overflow-wrap:anywhere}
 .open{display:block;text-align:center;margin-top:18px;background:var(--accent);color:#fff;text-decoration:none;font-weight:700;border-radius:999px;padding:13px}
 .hidden{display:none}
+@media (max-width:480px){
+  .wrap{padding:14px 10px 24px}
+  .row{gap:8px;padding:12px 10px}
+  .rank{flex-basis:26px}
+  .price{flex-basis:112px;max-width:112px}
+  .price .per{font-size:16px}
+  .total{font-size:11px}
+  .cheapest .per{font-size:30px;white-space:nowrap}
+  select{max-width:150px}
+}
 </style>
 </head>
 <body>
@@ -76,6 +87,7 @@ let data={updatedAt:null,listings:[]}, tab='selling', site='', savedScroll=0;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const yen=n=>'¥'+Math.round(n).toLocaleString('ja-JP');
+const safeUrl=u=>/^https?:\/\//i.test(u||'')?u:'#';
 function shipping(x){
   if(x.shippingFee!=null)return{fee:x.shippingFee,note:x.shippingNote||(x.shippingFee===0?'送料込み':'送料'+yen(x.shippingFee))};
   if((x.shippingNote||'').includes('送料別'))return{fee:85,note:'送料込み・ミニレター一律85円'};
@@ -132,7 +144,7 @@ function render(){
     <div class="sub">${esc(best.marketplace)}・${best.ticketCount}枚・${esc(totalLabel(best))}</div></div>`:'';
   if(best)$('bestCard').onclick=()=>showDetail(best);
   const cf=$('countFilter'),cur=cf.value;
-  const countsSet=[...new Set(data.listings.filter(x=>x.status===tab).map(x=>x.ticketCount).filter(Boolean))].sort((a,b)=>a-b);
+  const countsSet=[...new Set(data.listings.filter(x=>x.status===tab&&fresh(x)).map(x=>x.ticketCount).filter(Boolean))].sort((a,b)=>a-b);
   cf.innerHTML='<option value="">すべて</option>'+countsSet.map(n=>`<option value="${n}">${n}枚</option>`).join('');
   cf.value=cur;
   const xs=visible();
@@ -174,7 +186,7 @@ function showDetail(x){
     ${x.expiry?`<div class="kv"><span>有効期限</span><span>${esc(x.expiry)}</span></div>`:''}
     ${x.extras?`<div class="kv"><span>付属品</span><span>${esc(x.extras)}</span></div>`:''}
     ${x.endedAt?`<div class="kv"><span>終了日時</span><span>${fmtDate(x.endedAt)}</span></div>`:''}
-    <a class="open" href="${esc(x.url)}" target="_blank" rel="noopener">販売先のページを開く</a></div>`;
+    <a class="open" href="${esc(safeUrl(x.url))}" target="_blank" rel="noopener">販売先のページを開く</a></div>`;
   $('back').onclick=()=>{
     $('detailView').classList.add('hidden');
     $('listView').classList.remove('hidden');
@@ -188,6 +200,7 @@ async function load(bust){
   if(!res.ok)throw new Error(res.status);
   data=await res.json();
   render();
+  $('refresh').textContent='最新価格を調べる';
 }
 $('tabSelling').onclick=()=>{tab='selling';render();$('list').scrollTop=0};
 $('tabEnded').onclick=()=>{tab='ended';render();$('list').scrollTop=0};
@@ -198,7 +211,7 @@ window.addEventListener('resize',updateScrollBar);
 (()=>{const bar=$('scrollBar'),thumb=$('scrollThumb'),el=$('list');let drag=null;
 thumb.addEventListener('pointerdown',e=>{drag={y:e.clientY,top:el.scrollTop};thumb.setPointerCapture(e.pointerId);e.preventDefault()});
 thumb.addEventListener('pointermove',e=>{if(!drag)return;const track=bar.clientHeight-thumb.offsetHeight;const max=el.scrollHeight-el.clientHeight;if(track>0)el.scrollTop=drag.top+(e.clientY-drag.y)/track*max});
-thumb.addEventListener('pointerup',()=>drag=null);
+thumb.addEventListener('pointerup',()=>drag=null);thumb.addEventListener('pointercancel',()=>drag=null);
 bar.addEventListener('pointerdown',e=>{if(e.target!==bar)return;const r=bar.getBoundingClientRect();const ratio=(e.clientY-r.top)/r.height;el.scrollTop=ratio*(el.scrollHeight-el.clientHeight)});
 })();
 $('refresh').onclick=async()=>{

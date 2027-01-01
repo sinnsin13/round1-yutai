@@ -41,8 +41,8 @@ function analyze(title) {
   else if ((m = t.match(/500円(?:割引券|券)(\d+)枚/))) count = +m[1];
   else if ((m = t.match(/(\d+)枚(?:セット)?[（(]?500円/))) count = +m[1];
   else if ((m = t.match(/割引券(\d+)枚/))) count = +m[1];
+  else if ((m = t.match(/(\d{1,3}(?:\.\d{3})+)円分/))) { const v = num(m[1].replace(/\./g, '')); if (v % 500 === 0) count = v / 500; }
   else if ((m = t.match(/([\d,]+)円分/)) && num(m[1]) % 500 === 0 && num(m[1]) >= 500) count = num(m[1]) / 500;
-  else if ((m = t.match(/([\d.]+)円分/))) { const v = parseFloat(m[1].replace(/\./g, '')); if (v % 500 === 0) count = v / 500; }
   else if (/1冊/.test(t) && /株主優待/.test(t)) count = 3;
   else if ((m = t.match(/(\d+)枚セット/))) {
     const total = +m[1];
