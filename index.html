@@ -6,8 +6,11 @@
 <title>ラウンドワン株主優待 最安値検索</title>
 <style>
 :root{color-scheme:light;--bg:#fff8f0;--card:#fff;--ink:#33261d;--muted:#8a7663;--accent:#e8590c;--accent2:#fff1e6;--line:#f0ddcb}
-*{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;background:var(--bg);color:var(--ink)}
-.wrap{max-width:760px;margin:0 auto;padding:16px 14px 28px}
+*{box-sizing:border-box}html,body{height:100%}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;background:var(--bg);color:var(--ink);overflow:hidden;overscroll-behavior:none}
+.wrap{max-width:760px;margin:0 auto;padding:16px 14px 14px;height:100dvh;display:flex;flex-direction:column}
+#listView{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
+#listView>*{flex:0 0 auto}
+#detailView{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 h1{font-size:22px;margin:4px 0 12px}
 .top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 #updated{color:var(--muted);font-size:13px}
@@ -22,8 +25,8 @@ button.on{background:var(--accent);border-color:var(--accent);color:#fff;font-we
 .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;font-size:13px;color:var(--muted)}
 .controls label{white-space:nowrap}
 select{font:inherit;padding:6px;border-radius:8px;border:1px solid var(--line);background:#fff}
-.listWrap{position:relative}
-#list{height:min(62vh,720px);overflow-y:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:16px;background:var(--card);scrollbar-width:none;padding-right:14px}
+.listWrap{position:relative;flex:1 1 auto!important;min-height:0}
+#list{height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;border:1px solid var(--line);border-radius:16px;background:var(--card);scrollbar-width:none;padding-right:14px}
 #list::-webkit-scrollbar{display:none;width:0;height:0}
 .scrollBar{position:absolute;top:8px;right:4px;bottom:8px;width:8px;border-radius:999px;background:#f3ddc8;touch-action:none}
 .scrollThumb{position:absolute;left:0;right:0;top:0;border-radius:999px;background:#d97a3a;min-height:36px;cursor:grab}
@@ -44,7 +47,9 @@ select{font:inherit;padding:6px;border-radius:8px;border:1px solid var(--line);b
 .open{display:block;text-align:center;margin-top:18px;background:var(--accent);color:#fff;text-decoration:none;font-weight:700;border-radius:999px;padding:13px}
 .hidden{display:none}
 @media (max-width:480px){
-  .wrap{padding:14px 10px 24px}
+  .wrap{padding:12px 10px 10px}
+  h1{font-size:20px;margin-bottom:8px}
+  .cheapest{padding:12px 14px;margin-bottom:10px}
   .row{gap:8px;padding:12px 10px}
   .rank{flex-basis:26px}
   .price{flex-basis:112px;max-width:112px}
@@ -193,7 +198,7 @@ function showDetail(x){
     $('list').scrollTop=savedScroll;
     updateScrollBar();
   };
-  window.scrollTo(0,0);
+  $('detailView').scrollTop=0;
 }
 async function load(bust){
   const res=await fetch('data.json'+(bust?'?t='+Date.now():''),{cache:bust?'no-store':'default'});
