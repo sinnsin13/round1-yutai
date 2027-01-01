@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ラウンドワン株主優待 最安値検索</title>
+<style>
+:root{color-scheme:light;--bg:#fff8f0;--card:#fff;--ink:#33261d;--muted:#8a7663;--accent:#e8590c;--accent2:#fff1e6;--line:#f0ddcb}
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;background:var(--bg);color:var(--ink)}
+.wrap{max-width:760px;margin:0 auto;padding:16px 14px 28px}
+h1{font-size:22px;margin:4px 0 12px}
+.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+#updated{color:var(--muted);font-size:13px}
+button{font:inherit;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:8px 14px;cursor:pointer;color:var(--ink)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+button.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.cheapest{background:linear-gradient(135deg,#ff922b,#e8590c);color:#fff;border-radius:18px;padding:16px;margin-bottom:14px;cursor:pointer}
+.cheapest .label{font-size:13px;opacity:.9}.cheapest .per{font-size:34px;font-weight:800;line-height:1.15}
+.cheapest .title{font-size:14px;margin-top:6px;word-break:break-word}.cheapest .sub{font-size:13px;opacity:.92;margin-top:4px}
+.tabs{display:flex;gap:8px;margin-bottom:10px}.tabs button{flex:1;padding:10px}
+.sites{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.sites button{font-size:13px;padding:6px 10px}
+.controls{display:flex;gap:8px;align-items:center;margin-bottom:10px;font-size:13px;color:var(--muted)}
+select{font:inherit;padding:6px;border-radius:8px;border:1px solid var(--line);background:#fff}
+#list{height:min(62vh,720px);overflow-y:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:16px;background:var(--card)}
+.row{display:flex;gap:12px;padding:13px 14px;border-bottom:1px solid var(--line);cursor:pointer;align-items:flex-start}
+.row:last-child{border-bottom:none}
+.rank{font-weight:800;color:var(--accent);min-width:30px;text-align:center;padding-top:2px}
+.main{flex:1;min-width:0}.ttl{font-size:14px;line-height:1.45;word-break:break-word}
+.meta{font-size:12px;color:var(--muted);margin-top:4px;line-height:1.5}
+.price{text-align:right;white-space:nowrap}.per{font-size:18px;font-weight:800}.total{font-size:12px;color:var(--muted);margin-top:3px}
+.badge{display:inline-block;background:var(--accent2);color:var(--accent);border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700;margin-left:6px}
+.empty{padding:28px;text-align:center;color:var(--muted)}
+.detail{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+.detail h2{font-size:18px;line-height:1.5;margin:14px 0}
+.kv{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+.kv span:first-child{color:var(--muted)}.kv span:last-child{text-align:right;font-weight:600}
+.open{display:block;text-align:center;margin-top:18px;background:var(--accent);color:#fff;text-decoration:none;font-weight:700;border-radius:999px;padding:13px}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div id="listView">
+    <h1>ラウンドワン株主優待 最安値検索</h1>
+    <div class="top">
+      <button class="primary" id="refresh">最新価格を調べる</button>
+      <span id="updated">前回更新: -</span>
+    </div>
+    <div id="cheapest"></div>
+    <div class="tabs">
+      <button id="tabSelling" class="on">販売中</button>
+      <button id="tabEnded">販売終了</button>
+    </div>
+    <div class="sites" id="sites"></div>
+    <div class="controls">
+      <label>枚数 <select id="countFilter"><option value="">すべて</option></select></label>
+      <label>並び順 <select id="sort"><option value="per">1枚あたり価格順</option><option value="total">総額順</option><option value="expiry">有効期限順</option></select></label>
+    </div>
+    <div id="list"></div>
+  </div>
+  <div id="detailView" class="hidden"></div>
+</div>
+<script>
+const SITES=['Yahoo!オークション','ラクマ','メルカリ','格安チケット.コム','アクセスチケット','チケットレンジャー'];
+let data={updatedAt:null,listings:[]}, tab='selling', site='', savedScroll=0;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const yen=n=>'¥'+Math.round(n).toLocaleString('ja-JP');
+function shipping(x){
+  if(x.shippingFee!=null)return{fee:x.shippingFee,note:x.shippingNote||(x.shippingFee===0?'送料込み':'送料'+yen(x.shippingFee))};
+  if((x.shippingNote||'').includes('送料別'))return{fee:85,note:'送料込み・ミニレター一律85円'};
+  return{fee:0,note:x.shippingNote||''};
+}
+function total(x){return x.price+shipping(x).fee}
+function per(x){return x.ticketCount?total(x)/x.ticketCount:null}
+function totalLabel(x){
+  const s=shipping(x);
+  if(s.note.includes('ミニレター'))return `総額 ${yen(total(x))}（送料込み・ミニレター一律85円）`;
+  return `総額 ${yen(total(x))}${s.note?'（'+s.note+'）':''}`;
+}
+function fresh(x){
+  const now=Date.now();
+  if(x.status==='ended'&&x.endedAt&&now-new Date(x.endedAt)>90*864e5)return false;
+  if(x.status==='selling'&&x.expiry&&new Date(x.expiry+'T23:59:59+09:00')<now)return false;
+  return true;
+}
+function visible(){
+  let xs=data.listings.filter(x=>x.status===tab&&fresh(x));
+  if(site)xs=xs.filter(x=>x.marketplace===site);
+  const cf=$('countFilter').value;
+  if(cf)xs=xs.filter(x=>String(x.ticketCount??'')===cf);
+  const sort=$('sort').value;
+  xs.sort((a,b)=>{
+    if(tab==='ended'&&sort==='per')return new Date(b.endedAt||0)-new Date(a.endedAt||0);
+    if(sort==='total')return total(a)-total(b);
+    if(sort==='expiry')return String(a.expiry||'9999').localeCompare(String(b.expiry||'9999'));
+    const pa=per(a),pb=per(b);
+    if(pa==null&&pb==null)return total(a)-total(b);
+    if(pa==null)return 1; if(pb==null)return -1;
+    return pa-pb;
+  });
+  return xs;
+}
+function fmtDate(s){
+  if(!s)return'-';
+  const d=new Date(s);
+  return d.toLocaleString('ja-JP',{year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'});
+}
+function render(){
+  $('updated').textContent='前回更新: '+fmtDate(data.updatedAt);
+  $('tabSelling').className=tab==='selling'?'on':'';
+  $('tabEnded').className=tab==='ended'?'on':'';
+  const counts={};SITES.forEach(s=>counts[s]=0);
+  data.listings.filter(x=>x.status===tab&&fresh(x)).forEach(x=>{if(counts[x.marketplace]!=null)counts[x.marketplace]++});
+  $('sites').innerHTML=`<button data-site="" class="${site===''?'on':''}">すべて</button>`+
+    SITES.map(s=>`<button data-site="${esc(s)}" class="${site===s?'on':''}">${esc(s)} ${counts[s]}</button>`).join('');
+  document.querySelectorAll('#sites button').forEach(b=>b.onclick=()=>{site=b.dataset.site;render()});
+  const selling=data.listings.filter(x=>x.status==='selling'&&fresh(x)&&per(x)!=null).sort((a,b)=>per(a)-per(b));
+  const best=selling[0];
+  $('cheapest').innerHTML=best?`<div class="cheapest" id="bestCard"><div class="label">最安値（販売中）</div>
+    <div class="per">1枚 ${yen(per(best))}</div><div class="title">${esc(best.title)}</div>
+    <div class="sub">${esc(best.marketplace)}・${best.ticketCount}枚・${esc(totalLabel(best))}</div></div>`:'';
+  if(best)$('bestCard').onclick=()=>showDetail(best);
+  const cf=$('countFilter'),cur=cf.value;
+  const countsSet=[...new Set(data.listings.filter(x=>x.status===tab).map(x=>x.ticketCount).filter(Boolean))].sort((a,b)=>a-b);
+  cf.innerHTML='<option value="">すべて</option>'+countsSet.map(n=>`<option value="${n}">${n}枚</option>`).join('');
+  cf.value=cur;
+  const xs=visible();
+  $('list').innerHTML=xs.length?xs.map((x,i)=>{
+    const p=per(x),isBest=best&&x===best&&tab==='selling';
+    return `<div class="row" data-i="${i}"><div class="rank">${i+1}</div><div class="main">
+      <div class="ttl">${esc(x.title)}${isBest?'<span class="badge">最安</span>':''}</div>
+      <div class="meta">${esc(x.marketplace)}・${x.ticketCount?x.ticketCount+'枚':'枚数不明（販売先で確認）'}${x.expiry?'・有効期限 '+esc(x.expiry):''}${x.extras?'・'+esc(x.extras):''}${tab==='ended'&&x.endedAt?'・終了 '+fmtDate(x.endedAt):''}</div></div>
+      <div class="price"><div class="per">${p!=null?'1枚 '+yen(p):yen(total(x))}</div><div class="total">${esc(totalLabel(x))}</div></div></div>`;
+  }).join(''):'<div class="empty">表示できる出品がありません</div>';
+  document.querySelectorAll('.row').forEach(r=>r.onclick=()=>showDetail(xs[Number(r.dataset.i)]));
+}
+function showDetail(x){
+  savedScroll=$('list').scrollTop;
+  const p=per(x),s=shipping(x);
+  $('listView').classList.add('hidden');
+  $('detailView').classList.remove('hidden');
+  $('detailView').innerHTML=`<div class="detail"><button id="back">戻る</button>
+    <h2>${esc(x.title)}</h2>
+    <div class="kv"><span>販売先</span><span>${esc(x.marketplace)}</span></div>
+    <div class="kv"><span>状態</span><span>${x.status==='selling'?'販売中':'販売終了'}</span></div>
+    <div class="kv"><span>枚数</span><span>${x.ticketCount?x.ticketCount+'枚（500円券）':'枚数不明（販売先で確認）'}</span></div>
+    <div class="kv"><span>1枚あたり</span><span>${p!=null?yen(p):'-'}</span></div>
+    <div class="kv"><span>総額</span><span>${esc(totalLabel(x))}</span></div>
+    <div class="kv"><span>送料</span><span>${esc(s.note||'-')}</span></div>
+    ${x.expiry?`<div class="kv"><span>有効期限</span><span>${esc(x.expiry)}</span></div>`:''}
+    ${x.extras?`<div class="kv"><span>付属品</span><span>${esc(x.extras)}</span></div>`:''}
+    ${x.endedAt?`<div class="kv"><span>終了日時</span><span>${fmtDate(x.endedAt)}</span></div>`:''}
+    <a class="open" href="${esc(x.url)}" target="_blank" rel="noopener">販売先のページを開く</a></div>`;
+  $('back').onclick=()=>{
+    $('detailView').classList.add('hidden');
+    $('listView').classList.remove('hidden');
+    $('list').scrollTop=savedScroll;
+  };
+  window.scrollTo(0,0);
+}
+async function load(bust){
+  const res=await fetch('data.json'+(bust?'?t='+Date.now():''),{cache:bust?'no-store':'default'});
+  if(!res.ok)throw new Error(res.status);
+  data=await res.json();
+  render();
+}
+$('tabSelling').onclick=()=>{tab='selling';render();$('list').scrollTop=0};
+$('tabEnded').onclick=()=>{tab='ended';render();$('list').scrollTop=0};
+$('countFilter').onchange=render;
+$('sort').onchange=render;
+$('refresh').onclick=async()=>{
+  const b=$('refresh');b.disabled=true;b.textContent='調べています';
+  try{await load(true);b.textContent='最新価格を調べる'}
+  catch(e){b.textContent='取得に失敗しました'}
+  finally{b.disabled=false}
+};
+load(false).catch(()=>{$('list').innerHTML='<div class="empty">取得に失敗しました</div>'});
+</script>
+</body>
+</html>
