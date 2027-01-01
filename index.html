@@ -22,15 +22,11 @@ button.on{background:var(--accent);border-color:var(--accent);color:#fff;font-we
 .controls{display:flex;gap:8px;align-items:center;margin-bottom:10px;font-size:13px;color:var(--muted)}
 select{font:inherit;padding:6px;border-radius:8px;border:1px solid var(--line);background:#fff}
 .listWrap{position:relative}
-#list{height:min(62vh,720px);overflow-y:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:16px;background:var(--card);scrollbar-width:thin;scrollbar-color:#e8b48c #fff1e6}
-#list::-webkit-scrollbar{width:10px}
-#list::-webkit-scrollbar-track{background:#fff1e6;border-radius:0 16px 16px 0}
-#list::-webkit-scrollbar-thumb{background:#e8b48c;border-radius:999px;border:2px solid #fff1e6}
-.listFade{position:absolute;left:1px;right:11px;bottom:1px;height:64px;border-radius:0 0 15px 15px;background:linear-gradient(to bottom,rgba(255,255,255,0),rgba(255,255,255,.96));pointer-events:none;transition:opacity .2s}
-.scrollHint{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);display:flex;align-items:center;gap:6px;background:var(--accent);color:#fff;font-size:13px;font-weight:700;border-radius:999px;padding:7px 14px;box-shadow:0 4px 14px rgba(232,89,12,.35);pointer-events:none;transition:opacity .2s;white-space:nowrap}
-.scrollHint svg{width:14px;height:14px;animation:bob 1.4s ease-in-out infinite}
-@keyframes bob{0%,100%{transform:translateY(-1px)}50%{transform:translateY(2px)}}
-.listFade.off,.scrollHint.off{opacity:0}
+#list{height:min(62vh,720px);overflow-y:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:16px;background:var(--card);scrollbar-width:none;padding-right:14px}
+#list::-webkit-scrollbar{display:none;width:0;height:0}
+.scrollBar{position:absolute;top:8px;right:4px;bottom:8px;width:8px;border-radius:999px;background:#f3ddc8;touch-action:none}
+.scrollThumb{position:absolute;left:0;right:0;top:0;border-radius:999px;background:#d97a3a;min-height:36px;cursor:grab}
+.scrollThumb:active{cursor:grabbing;background:var(--accent)}
 #listCount{margin-left:auto;font-weight:700;color:var(--ink);white-space:nowrap}
 .row{display:flex;gap:12px;padding:13px 14px;border-bottom:1px solid var(--line);cursor:pointer;align-items:flex-start}
 .row:last-child{border-bottom:none}
@@ -69,8 +65,7 @@ select{font:inherit;padding:6px;border-radius:8px;border:1px solid var(--line);b
     </div>
     <div class="listWrap">
       <div id="list"></div>
-      <div class="listFade" id="listFade"></div>
-      <div class="scrollHint" id="scrollHint">下にスクロール<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l7 7 7-7"/></svg></div>
+      <div class="scrollBar" id="scrollBar"><div class="scrollThumb" id="scrollThumb"></div></div>
     </div>
   </div>
   <div id="detailView" class="hidden"></div>
@@ -150,13 +145,18 @@ function render(){
       <div class="price"><div class="per">${p!=null?'1枚 '+yen(p):yen(total(x))}</div><div class="total">${esc(totalLabel(x))}</div></div></div>`;
   }).join(''):'<div class="empty">表示できる出品がありません</div>';
   document.querySelectorAll('.row').forEach(r=>r.onclick=()=>showDetail(xs[Number(r.dataset.i)]));
-  requestAnimationFrame(updateScrollHint);
+  requestAnimationFrame(updateScrollBar);
 }
-function updateScrollHint(){
-  const el=$('list');
-  const more=el.scrollHeight-el.clientHeight-el.scrollTop>24;
-  $('listFade').classList.toggle('off',!more);
-  $('scrollHint').classList.toggle('off',!more);
+function updateScrollBar(){
+  const el=$('list'),bar=$('scrollBar'),thumb=$('scrollThumb');
+  const track=bar.clientHeight;
+  const ratio=el.scrollHeight>0?el.clientHeight/el.scrollHeight:1;
+  const h=Math.max(36,Math.min(track,track*ratio));
+  const maxScroll=el.scrollHeight-el.clientHeight;
+  const top=maxScroll>0?(track-h)*(el.scrollTop/maxScroll):0;
+  thumb.style.height=h+'px';
+  thumb.style.transform=`translateY(${top}px)`;
+  bar.style.display=maxScroll>1?'block':'none';
 }
 function showDetail(x){
   savedScroll=$('list').scrollTop;
@@ -179,7 +179,7 @@ function showDetail(x){
     $('detailView').classList.add('hidden');
     $('listView').classList.remove('hidden');
     $('list').scrollTop=savedScroll;
-    updateScrollHint();
+    updateScrollBar();
   };
   window.scrollTo(0,0);
 }
@@ -193,8 +193,14 @@ $('tabSelling').onclick=()=>{tab='selling';render();$('list').scrollTop=0};
 $('tabEnded').onclick=()=>{tab='ended';render();$('list').scrollTop=0};
 $('countFilter').onchange=render;
 $('sort').onchange=render;
-$('list').addEventListener('scroll',updateScrollHint,{passive:true});
-window.addEventListener('resize',updateScrollHint);
+$('list').addEventListener('scroll',updateScrollBar,{passive:true});
+window.addEventListener('resize',updateScrollBar);
+(()=>{const bar=$('scrollBar'),thumb=$('scrollThumb'),el=$('list');let drag=null;
+thumb.addEventListener('pointerdown',e=>{drag={y:e.clientY,top:el.scrollTop};thumb.setPointerCapture(e.pointerId);e.preventDefault()});
+thumb.addEventListener('pointermove',e=>{if(!drag)return;const track=bar.clientHeight-thumb.offsetHeight;const max=el.scrollHeight-el.clientHeight;if(track>0)el.scrollTop=drag.top+(e.clientY-drag.y)/track*max});
+thumb.addEventListener('pointerup',()=>drag=null);
+bar.addEventListener('pointerdown',e=>{if(e.target!==bar)return;const r=bar.getBoundingClientRect();const ratio=(e.clientY-r.top)/r.height;el.scrollTop=ratio*(el.scrollHeight-el.clientHeight)});
+})();
 $('refresh').onclick=async()=>{
   const b=$('refresh');b.disabled=true;b.textContent='調べています';
   try{await load(true);b.textContent='最新価格を調べる'}
